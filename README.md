@@ -2,7 +2,7 @@
 
 **Autor:** Ricardo Pingo (`@author RJp`)  
 **Institución:** Universidad Nacional de Piura (UNP)  
-**Tecnología:** Java 21+ (Swing + Java 2D, 100 % Java puro sin dependencias externas y **cero uso de `java.util`**)
+**Tecnología:** Java 21+ (Swing + Java 2D, Java puro y **cero uso de `java.util`**)
 
 ---
 

@@ -47,24 +47,10 @@ public class ClasificadorAlertasHuaicos {
         double caudalCuenca = balance.obtenerCaudalCuencaParaDistrito(distrito);
         double nivelEmbalse = balance.obtenerNivelEmbalseParaDistrito(distrito);
 
-        // Si estamos en telemetría en vivo con clima seco real (0.0 mm), condición normal sin riesgo
-        if (params.isModoTiempoRealEnVivo() && lluviaMm <= 0.10) {
-            AlertaEmergencia alertaNormal = new AlertaEmergencia(
-                    "ALT-" + distrito.getCodigoUbigeo(),
-                    distrito.getCodigoUbigeo(),
-                    distrito.getNombre(),
-                    nombreProvincia,
-                    TipoFenomenoAlerta.NORMAL_SIN_RIESGO,
-                    NivelSeveridad.VERDE_NORMAL,
-                    0.0,
-                    lluviaMm,
-                    estado.getCaudalCuencaM3s(),
-                    0.0,
-                    "Telemetría en vivo Open-Meteo: condición seca sin precipitaciones ("
-                            + distrito.getNombre() + "). Monitoreo rutinario."
-            );
-            distrito.setAlertaActiva(alertaNormal);
-            return alertaNormal;
+        // Modo En Vivo evalúa intensidad horaria real en mm/h
+        if (params.isModoTiempoRealEnVivo()) {
+            return clasificarDistritoPorIntensidadHoraria(
+                    distrito, nombreProvincia, estado, lluviaMm, apiSuelo, pendiente, caudalCuenca);
         }
 
         double intensidadDiariaEq = lluviaMm + Math.max(0.0, 1007.5 - params.getPresionAtmosfericaHpa()) * 4.2;
@@ -344,6 +330,106 @@ public class ClasificadorAlertasHuaicos {
                 return "COER Piura (Verde - Normal): Vigilancia hidro-climática rutinaria en " + nombre
                         + " (" + nombreProvincia + ") sin requerimiento de medidas restrictivas.";
         }
+    }
+
+    private static AlertaEmergencia clasificarDistritoPorIntensidadHoraria(
+            EntidadTerritorial distrito,
+            String nombreProvincia,
+            RegistroHidroClimatico estado,
+            double intensidadMmh,
+            double apiSuelo,
+            double pendiente,
+            double caudalCuenca) {
+        if (intensidadMmh < 0.2) {
+            AlertaEmergencia alertaSeca = new AlertaEmergencia(
+                    "ALT-" + distrito.getCodigoUbigeo(),
+                    distrito.getCodigoUbigeo(),
+                    distrito.getNombre(),
+                    nombreProvincia,
+                    TipoFenomenoAlerta.NORMAL_SIN_RIESGO,
+                    NivelSeveridad.VERDE_NORMAL,
+                    0.0,
+                    intensidadMmh,
+                    estado.getCaudalCuencaM3s(),
+                    0.0,
+                    "Telemetría en vivo (Open-Meteo): Sin lluvia activa (0.0 mm/h) en "
+                            + distrito.getNombre() + ". Monitoreo rutinario."
+            );
+            distrito.setAlertaActiva(alertaSeca);
+            return alertaSeca;
+        }
+
+        boolean esZonaQuebrada = (pendiente >= 12.0 || distrito.isTieneQuebradasCriticas());
+        boolean esCuencaCiega = distrito.isTieneCuencasCiegasUrbanas() && pendiente < 4.5;
+
+        NivelSeveridad severidad;
+        TipoFenomenoAlerta fenomeno;
+        double indiceRiesgo;
+        String resumenIntensidad;
+
+        if (intensidadMmh < 2.5) {
+            severidad = NivelSeveridad.VERDE_NORMAL;
+            fenomeno = TipoFenomenoAlerta.NORMAL_SIN_RIESGO;
+            indiceRiesgo = clamp(8.0 + ((intensidadMmh - 0.2) / 2.3) * 18.0, 8.0, 26.0);
+            resumenIntensidad = "Lluvia ligera";
+        } else if (intensidadMmh < 7.5) {
+            severidad = NivelSeveridad.AMARILLO_PRECAUCION;
+            fenomeno = esZonaQuebrada
+                    ? TipoFenomenoAlerta.HUAICO_ACTIVACION_QUEBRADA
+                    : (esCuencaCiega
+                            ? TipoFenomenoAlerta.ANEGAMIENTO_URBANO_CUENCA_CIEGA
+                            : TipoFenomenoAlerta.TORMENTA_CONVECTIVA_ELECTRICA);
+            indiceRiesgo = clamp(32.0 + ((intensidadMmh - 2.5) / 5.0) * 20.0, 30.0, 54.0);
+            resumenIntensidad = "Lluvia moderada";
+        } else if (intensidadMmh < 15.0) {
+            severidad = NivelSeveridad.NARANJA_PELIGRO;
+            fenomeno = esZonaQuebrada
+                    ? TipoFenomenoAlerta.HUAICO_ACTIVACION_QUEBRADA
+                    : (esCuencaCiega
+                            ? TipoFenomenoAlerta.ANEGAMIENTO_URBANO_CUENCA_CIEGA
+                            : TipoFenomenoAlerta.DESBORDE_FLUVIAL_CUENCA);
+            indiceRiesgo = clamp(58.0 + ((intensidadMmh - 7.5) / 7.5) * 20.0, 56.0, 78.0);
+            resumenIntensidad = "Lluvia fuerte / Anegamiento";
+        } else {
+            severidad = NivelSeveridad.ROJO_EMERGENCIA_CRITICA;
+            fenomeno = esZonaQuebrada
+                    ? TipoFenomenoAlerta.HUAICO_ACTIVACION_QUEBRADA
+                    : (esCuencaCiega
+                            ? TipoFenomenoAlerta.ANEGAMIENTO_URBANO_CUENCA_CIEGA
+                            : TipoFenomenoAlerta.DESBORDE_FLUVIAL_CUENCA);
+            indiceRiesgo = clamp(82.0 + ((intensidadMmh - 15.0) / 15.0) * 16.0, 80.0, 99.0);
+            resumenIntensidad = "Aguacero torrencial / Huaico o Inundación";
+        }
+
+        double probHuaico = esZonaQuebrada
+                ? calcularProbabilidadHuaico(distrito, intensidadMmh * 6.5, apiSuelo, pendiente)
+                : clamp((intensidadMmh / 20.0) * 14.0, 0.0, 18.0);
+
+        String protocolo = "Telemetría en vivo (" + redondear(intensidadMmh) + " mm/h) — "
+                + resumenIntensidad + ". "
+                + construirProtocoloCOER(distrito, nombreProvincia, fenomeno, severidad,
+                        intensidadMmh, caudalCuenca, probHuaico, 50.0)
+                        .replace("mm/día", "mm/h");
+
+        double caudalRep = (fenomeno == TipoFenomenoAlerta.DESBORDE_FLUVIAL_CUENCA)
+                ? caudalCuenca
+                : estado.getCaudalCuencaM3s();
+
+        AlertaEmergencia alerta = new AlertaEmergencia(
+                "ALT-" + distrito.getCodigoUbigeo(),
+                distrito.getCodigoUbigeo(),
+                distrito.getNombre(),
+                nombreProvincia,
+                fenomeno,
+                severidad,
+                Math.round(indiceRiesgo * 100.0) / 100.0,
+                intensidadMmh,
+                Math.round(caudalRep * 100.0) / 100.0,
+                Math.round(probHuaico * 100.0) / 100.0,
+                protocolo
+        );
+        distrito.setAlertaActiva(alerta);
+        return alerta;
     }
 
     private static double clamp(double valor, double min, double max) {

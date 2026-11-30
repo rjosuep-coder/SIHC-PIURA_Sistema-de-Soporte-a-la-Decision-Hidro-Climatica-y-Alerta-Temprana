@@ -549,6 +549,15 @@ public class ControladorSimulacionPiura {
         return parametrosActuales;
     }
 
+    /**
+     * Indica si el controlador se encuentra actualmente en Modo Clima de Hoy (En Vivo, {@code mm/h}).
+     *
+     * @return {@code true} si está activo el modo en vivo.
+     */
+    public boolean esModoTiempoRealEnVivo() {
+        return parametrosActuales != null && parametrosActuales.isModoTiempoRealEnVivo();
+    }
+
     public ListaEvolucionDiaria getEvolucionActual() {
         return evolucionActual;
     }

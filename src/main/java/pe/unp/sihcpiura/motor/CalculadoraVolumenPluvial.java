@@ -27,6 +27,7 @@ public final class CalculadoraVolumenPluvial {
     private final double horasProyeccion;
     private final double pendientePorcentaje;
     private final double saturacionApiPorcentaje;
+    private final boolean modoIntensidadHoraria;
 
     private final double lluviaVentanaMm;
     private final double alturaAguaSueloCm;
@@ -40,10 +41,10 @@ public final class CalculadoraVolumenPluvial {
     private final String etiquetaUnidadAnalogia;
 
     /**
-     * Calcula todas las métricas volumétricas para una intensidad diaria y duración dadas.
+     * Calcula todas las métricas volumétricas para una intensidad diaria ({@code mm/día}) y duración dadas.
      *
      * @param intensidadDiariaMm intensidad de lluvia en {@code mm/día} (&gt;= 0).
-     * @param horasProyeccion duración de la ventana proyectada en horas (ej. {@code 0.333}, {@code 1}, {@code 6}, {@code 24}).
+     * @param horasProyeccion duración de la ventana proyectada en horas ({@code 0.25..12.0}).
      * @param pendientePorcentaje pendiente del terreno en porcentaje (&gt;= 0).
      * @param saturacionApiPorcentaje saturación antecedente del suelo en porcentaje (0 a 100).
      */
@@ -52,21 +53,46 @@ public final class CalculadoraVolumenPluvial {
             double horasProyeccion,
             double pendientePorcentaje,
             double saturacionApiPorcentaje) {
-        this.intensidadDiariaMm = Math.max(0.0, intensidadDiariaMm);
+        this(intensidadDiariaMm, horasProyeccion, pendientePorcentaje, saturacionApiPorcentaje, false);
+    }
+
+    /**
+     * Calcula todas las métricas volumétricas interpretando la intensidad como {@code mm/h} en
+     * Modo En Vivo o como {@code mm/día} en Modo Simulador.
+     *
+     * @param intensidadLluviaMm intensidad en {@code mm/h} (en vivo) o {@code mm/día} (simulador).
+     * @param horasProyeccion duración de la ventana proyectada en horas ({@code 0.25..12.0}).
+     * @param pendientePorcentaje pendiente del terreno en porcentaje (&gt;= 0).
+     * @param saturacionApiPorcentaje saturación antecedente del suelo en porcentaje (0 a 100).
+     * @param esIntensidadHorariaEnVivo {@code true} si {@code intensidadLluviaMm} ya representa {@code mm/h}.
+     */
+    public CalculadoraVolumenPluvial(
+            double intensidadLluviaMm,
+            double horasProyeccion,
+            double pendientePorcentaje,
+            double saturacionApiPorcentaje,
+            boolean esIntensidadHorariaEnVivo) {
+        this.intensidadDiariaMm = Math.max(0.0, intensidadLluviaMm);
         this.horasProyeccion = (horasProyeccion <= 0.0001)
                 ? 0.0
                 : Math.max(HORAS_MIN_PROYECCION, Math.min(HORAS_MAX_PROYECCION, horasProyeccion));
         this.pendientePorcentaje = Math.max(0.0, pendientePorcentaje);
         this.saturacionApiPorcentaje = Math.max(0.0, Math.min(100.0, saturacionApiPorcentaje));
+        this.modoIntensidadHoraria = esIntensidadHorariaEnVivo;
 
         if (this.intensidadDiariaMm < 0.15 || this.horasProyeccion <= 0.0001) {
             this.lluviaVentanaMm = 0.0;
             this.alturaAguaSueloCm = 0.0;
             this.litrosAcumulados = 0.0;
         } else {
-            // Curva sub-lineal IDF (Intensidad-Duración-Frecuencia) para proyectar lluvias cortas o multi-hora
-            double factorDuracion = Math.pow(this.horasProyeccion / 24.0, 0.72);
-            this.lluviaVentanaMm = this.intensidadDiariaMm * factorDuracion;
+            if (esIntensidadHorariaEnVivo) {
+                // En Modo En Vivo la intensidad ya está en mm/h: multiplicar directo por horas sin dividir entre 24
+                this.lluviaVentanaMm = this.intensidadDiariaMm * this.horasProyeccion;
+            } else {
+                // En Simulador Diario se escala la tormenta diaria mm/día con la curva IDF
+                double factorDuracion = Math.pow(this.horasProyeccion / 24.0, 0.72);
+                this.lluviaVentanaMm = this.intensidadDiariaMm * factorDuracion;
+            }
 
             // Altura de lámina acumulada en vía urbana/suelo (cm): mayor en zonas planas y suelo saturado
             double retencionPlanicie = Math.max(0.28, 1.15 - Math.min(0.82, this.pendientePorcentaje / 30.0));
@@ -128,6 +154,10 @@ public final class CalculadoraVolumenPluvial {
 
     public double getIntensidadDiariaMm() {
         return intensidadDiariaMm;
+    }
+
+    public boolean isModoIntensidadHoraria() {
+        return modoIntensidadHoraria;
     }
 
     public double getHorasProyeccion() {

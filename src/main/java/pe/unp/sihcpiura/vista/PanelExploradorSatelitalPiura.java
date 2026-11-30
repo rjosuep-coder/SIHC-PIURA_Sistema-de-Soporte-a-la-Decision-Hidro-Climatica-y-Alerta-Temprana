@@ -641,6 +641,15 @@ public final class PanelExploradorSatelitalPiura extends JPanel {
     }
 
     /**
+     * Retorna la unidad pluvial activa ({@code "mm/h"} en vivo, {@code "mm/día"} en simulador).
+     *
+     * @return unidad pluvial activa.
+     */
+    public String obtenerUnidadLluviaActiva() {
+        return (controlador != null && controlador.esModoTiempoRealEnVivo()) ? "mm/h" : "mm/día";
+    }
+
+    /**
      * Retorna la provincia actualmente abierta en Nivel 2 o Nivel 3, si existe.
      *
      * @return nodo de provincia actual o {@code null} en Nivel 1.
@@ -933,22 +942,24 @@ public final class PanelExploradorSatelitalPiura extends JPanel {
             RegistroHidroClimatico reg = ent.getEstadoActualSimulado();
             AlertaEmergencia al = ent.getAlertaActiva();
             double lluvia = (reg != null) ? reg.getPrecipitacionPluvialMm() : 0.0;
+            String unidad = obtenerUnidadLluviaActiva();
             String lluviaTxt;
             if (nivelActual == NIVEL_REGIONAL) {
                 double maxDist = obtenerMaximaLluviaDistrito(nodoHover);
                 String distMax = obtenerNombreDistritoMasLluvioso(nodoHover);
                 if (maxDist >= 0.15 && Math.abs(maxDist - lluvia) >= 0.1) {
                     lluviaTxt = "Prom " + TemaVisualSIHC.formatearDecimal(lluvia, 1)
-                            + " | Máx " + TemaVisualSIHC.formatearDecimal(maxDist, 1) + " mm (" + distMax + ")";
+                            + " | Máx " + TemaVisualSIHC.formatearDecimal(maxDist, 1)
+                            + " " + unidad + " (" + distMax + ")";
                 } else {
                     lluviaTxt = (lluvia < 0.15)
-                            ? "Sin lluvia (0.0 mm/día)"
-                            : TemaVisualSIHC.formatearDecimal(lluvia, 1) + " mm/día";
+                            ? "Sin lluvia (0.0 " + unidad + ")"
+                            : TemaVisualSIHC.formatearDecimal(lluvia, 1) + " " + unidad;
                 }
             } else {
                 lluviaTxt = (lluvia < 0.15)
-                        ? "Sin lluvia (0.0 mm/día)"
-                        : TemaVisualSIHC.formatearDecimal(lluvia, 1) + " mm/día";
+                        ? "Sin lluvia (0.0 " + unidad + ")"
+                        : TemaVisualSIHC.formatearDecimal(lluvia, 1) + " " + unidad;
             }
             String accion = (nivelActual == NIVEL_REGIONAL)
                     ? "Clic para ver distritos"
@@ -1081,6 +1092,7 @@ public final class PanelExploradorSatelitalPiura extends JPanel {
             Font fDato = new Font(Font.MONOSPACED, Font.PLAIN, (nivelActual == NIVEL_REGIONAL) ? 10 : 9);
             String[] datosTexto = new String[n];
             boolean[] datosActivos = new boolean[n];
+            String unidad = obtenerUnidadLluviaActiva();
             for (int i = 0; i < n; i++) {
                 if (pols[i] == null) {
                     continue;
@@ -1097,17 +1109,17 @@ public final class PanelExploradorSatelitalPiura extends JPanel {
                         hayLluviaActiva = false;
                     } else if (maxDist >= 0.5 && lluvia < maxDist - 0.1) {
                         dato = TemaVisualSIHC.formatearDecimal(lluvia, 1)
-                                + " mm (Máx " + TemaVisualSIHC.formatearDecimal(maxDist, 1) + " mm)";
+                                + " " + unidad + " (Máx " + TemaVisualSIHC.formatearDecimal(maxDist, 1) + ")";
                         hayLluviaActiva = true;
                     } else {
-                        dato = TemaVisualSIHC.formatearDecimal(lluvia, 1) + " mm/día";
+                        dato = TemaVisualSIHC.formatearDecimal(lluvia, 1) + " " + unidad;
                         hayLluviaActiva = true;
                     }
                 } else {
                     hayLluviaActiva = (lluvia >= 0.2);
                     dato = hayLluviaActiva
-                            ? TemaVisualSIHC.formatearDecimal(lluvia, 1) + " mm/día"
-                            : "0.0 mm";
+                            ? TemaVisualSIHC.formatearDecimal(lluvia, 1) + " " + unidad
+                            : "0.0 " + unidad;
                 }
                 datosTexto[i] = dato;
                 datosActivos[i] = hayLluviaActiva;
@@ -1242,21 +1254,22 @@ public final class PanelExploradorSatelitalPiura extends JPanel {
 
             g2.setFont(TemaVisualSIHC.FUENTE_MONO);
             g2.setColor(TemaVisualSIHC.CIAN_TELEMETRIA);
+            String unidad = obtenerUnidadLluviaActiva();
             String tipLluvia;
             if (nivelActual == NIVEL_REGIONAL) {
                 double maxDist = obtenerMaximaLluviaDistrito(nodoHover);
                 if (maxDist < 0.2) {
-                    tipLluvia = "Sin lluvia (0.0 mm/día)";
+                    tipLluvia = "Sin lluvia (0.0 " + unidad + ")";
                 } else if (maxDist >= 0.5 && lluvia < maxDist - 0.1) {
                     tipLluvia = "Prom " + TemaVisualSIHC.formatearDecimal(lluvia, 1)
-                            + " | Máx " + TemaVisualSIHC.formatearDecimal(maxDist, 1) + " mm";
+                            + " | Máx " + TemaVisualSIHC.formatearDecimal(maxDist, 1) + " " + unidad;
                 } else {
-                    tipLluvia = TemaVisualSIHC.formatearDecimal(lluvia, 1) + " mm/día";
+                    tipLluvia = TemaVisualSIHC.formatearDecimal(lluvia, 1) + " " + unidad;
                 }
             } else {
                 tipLluvia = (lluvia < 0.2
-                        ? "Sin lluvia (0.0 mm)"
-                        : TemaVisualSIHC.formatearDecimal(lluvia, 1) + " mm/día");
+                        ? "Sin lluvia (0.0 " + unidad + ")"
+                        : TemaVisualSIHC.formatearDecimal(lluvia, 1) + " " + unidad);
             }
             g2.drawString(tipLluvia + "  ·  " + TemaVisualSIHC.formatearDecimal(ent.getAltitudMsnm(), 0) + " m",
                     tx + 10, ty + 38);

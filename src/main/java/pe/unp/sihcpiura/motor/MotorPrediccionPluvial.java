@@ -90,9 +90,9 @@ public class MotorPrediccionPluvial {
                 } else {
                     lluviaPredichaMm = Math.round(lluviaObs * 100.0) / 100.0;
                     lluviaMensualMm = lluviaPredichaMm;
-                    apiFinal = clamp(baseApi * 0.85 + lluviaPredichaMm * 0.45, 5.0, 95.0);
+                    apiFinal = clamp(baseApi * 0.85 + lluviaPredichaMm * 2.2, 8.0, 96.0);
                     double coefEsc = 0.18 + 0.45 * (apiFinal / 100.0);
-                    aporteEscorrentiaM3s = Math.max(0.5, lluviaPredichaMm * coefEsc * escalaCuencaDistrito);
+                    aporteEscorrentiaM3s = Math.max(0.5, lluviaPredichaMm * 4.5 * coefEsc * escalaCuencaDistrito);
                 }
             } else {
                 RegistroHidroClimatico regProv = params.obtenerTelemetriaEnVivoParaDistrito(distrito.getCodigoUbigeo());

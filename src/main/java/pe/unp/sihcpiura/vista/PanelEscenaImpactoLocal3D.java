@@ -228,6 +228,37 @@ public final class PanelEscenaImpactoLocal3D extends JPanel {
     }
 
     /**
+     * Retorna la unidad pluvial activa ({@code "mm/h"} en vivo, {@code "mm/día"} en simulador).
+     *
+     * @return unidad pluvial activa.
+     */
+    public String obtenerUnidadLluviaActiva() {
+        return esModoEnVivo() ? "mm/h" : "mm/día";
+    }
+
+    /**
+     * Retorna la etiqueta de cabecera técnica del panel 3D.
+     *
+     * @return instancia de {@link JLabel}.
+     */
+    public JLabel getEtiquetaMetadataSuperior() {
+        return etiquetaMetadataSuperior;
+    }
+
+    /**
+     * Retorna la etiqueta de resumen inferior del panel 3D.
+     *
+     * @return instancia de {@link JLabel}.
+     */
+    public JLabel getEtiquetaResumenPie() {
+        return etiquetaResumenPie;
+    }
+
+    private boolean esModoEnVivo() {
+        return controlador != null && controlador.esModoTiempoRealEnVivo();
+    }
+
+    /**
      * Sincroniza metadatos y escena cuando cambia la simulación o el día activo.
      */
     public void actualizarDatos() {
@@ -318,18 +349,31 @@ public final class PanelEscenaImpactoLocal3D extends JPanel {
         double lluvia = (reg != null) ? reg.getPrecipitacionPluvialMm() : 0.0;
         String nombreProv = (nodo.getPadre() != null) ? nodo.getPadre().getEntidad().getNombre() : "Piura";
 
+        boolean enVivo = esModoEnVivo();
+        String unidad = obtenerUnidadLluviaActiva();
+        String sufijoMetaEnVivo = enVivo
+                ? ("  |  Intensidad en vivo: " + TemaVisualSIHC.formatearDecimal(lluvia, 1) + " " + unidad)
+                : "";
         etiquetaMetadataSuperior.setText(
                 ent.getNombre() + " (" + nombreProv + ")"
                 + "  |  Altitud: " + TemaVisualSIHC.formatearDecimal(ent.getAltitudMsnm(), 0) + " m s. n. m."
                 + "  |  Pendiente: " + TemaVisualSIHC.formatearDecimal(ent.getPendienteTerrenoPorcentaje(), 1) + "%"
-                + "  |  Suelo Saturado: " + TemaVisualSIHC.formatearDecimal(api, 0) + "%");
+                + "  |  Suelo Saturado: " + TemaVisualSIHC.formatearDecimal(api, 0) + "%"
+                + sufijoMetaEnVivo);
 
         boolean esMontana = esEscenaQuebradaMontana(ent);
         String modoEscena = esMontana
                 ? "Quebrada Andina y Vía Carretera"
                 : "Vía Urbana y Drenaje Pluvial";
+        String textoIntensidadPie = enVivo
+                ? ("Intensidad en vivo: " + (lluvia < 0.2
+                        ? "Sin lluvia (0.0 " + unidad + ")"
+                        : TemaVisualSIHC.formatearDecimal(lluvia, 1) + " " + unidad))
+                : ("Intensidad: " + (lluvia < 0.2
+                        ? "Sin lluvia"
+                        : TemaVisualSIHC.formatearDecimal(lluvia, 1) + " " + unidad));
         etiquetaResumenPie.setText("Escena 3D: " + modoEscena
-                + "  |  Intensidad: " + (lluvia < 0.2 ? "Sin lluvia" : TemaVisualSIHC.formatearDecimal(lluvia, 1) + " mm/día")
+                + "  |  " + textoIntensidadPie
                 + "  |  Duración: " + durTxt
                 + "  |  Captación base: 1,500 m²");
     }
@@ -424,8 +468,9 @@ public final class PanelEscenaImpactoLocal3D extends JPanel {
             double apiPorc = (reg != null) ? reg.getSaturacionAntecedenteSueloAPI() : 25.0;
             double pendiente = ent.getPendienteTerrenoPorcentaje();
 
+            boolean enVivo = esModoEnVivo();
             CalculadoraVolumenPluvial calc = new CalculadoraVolumenPluvial(
-                    lluviaDiaria, horasProyeccion, pendiente, apiPorc);
+                    lluviaDiaria, horasProyeccion, pendiente, apiPorc, enVivo);
             double alturaEfectivaCm = (alturaPruebaForzadaCm >= 0.0)
                     ? alturaPruebaForzadaCm
                     : calc.getAlturaAguaSueloCm();
@@ -442,7 +487,10 @@ public final class PanelEscenaImpactoLocal3D extends JPanel {
             }
 
             if ((lluviaDiaria >= 0.15 && calc.getAlturaAguaSueloCm() > 0.0001) || alturaPruebaForzadaCm > 1.0) {
-                double intensidadVisual = (alturaPruebaForzadaCm > 1.0) ? Math.max(lluviaDiaria, 25.0) : lluviaDiaria;
+                double lluviaEscaladoVisual = enVivo ? Math.min(180.0, lluviaDiaria * 12.0) : lluviaDiaria;
+                double intensidadVisual = (alturaPruebaForzadaCm > 1.0)
+                        ? Math.max(lluviaEscaladoVisual, 25.0)
+                        : lluviaEscaladoVisual;
                 dibujarLluviaAnimada(g2, 0, 0, wEscena, h, intensidadVisual);
             }
 

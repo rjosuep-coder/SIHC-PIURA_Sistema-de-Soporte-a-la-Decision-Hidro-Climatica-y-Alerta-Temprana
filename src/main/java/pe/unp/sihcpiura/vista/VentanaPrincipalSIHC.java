@@ -208,7 +208,7 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
         // 1. Cabecera (NORTH)
         this.campoBusqueda = new JTextField(18);
         this.etiquetaKpiModo = crearBadgeKpi("Modo: Clima de Hoy", TemaVisualSIHC.COLOR_VERDE);
-        this.etiquetaKpiLluvia = crearBadgeKpi("Lluvia Media: 0.0 mm/día", TemaVisualSIHC.CIAN_TELEMETRIA);
+        this.etiquetaKpiLluvia = crearBadgeKpi("Lluvia Media: 0.0 mm/h", TemaVisualSIHC.CIAN_TELEMETRIA);
         this.etiquetaKpiAlertas = crearBadgeKpi("Alertas Activas: 0", TemaVisualSIHC.COLOR_VERDE);
         add(construirBarraSuperior(), BorderLayout.NORTH);
 
@@ -301,7 +301,7 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
         this.lblFichaSeveridad = new JLabel("SIN LLUVIA / CONDICIÓN NORMAL");
         this.lblFichaSeveridad.setBackground(TemaVisualSIHC.fondoSolidoSeveridad(NivelSeveridad.VERDE_NORMAL));
         this.lblFichaSeveridad.setForeground(TemaVisualSIHC.textoSobreFondoSeveridad(NivelSeveridad.VERDE_NORMAL));
-        this.lblFichaMetricasDia = new JLabel("Lluvia del Día: 0.0 mm/día  |  Suelo: 16%");
+        this.lblFichaMetricasDia = new JLabel("Intensidad Actual: 0.0 mm/h  |  Suelo: 16%");
         this.lblFichaMetricasLinea2 = new JLabel("Riesgo de Huaico: 0%  |  Altitud: 29 m");
         this.areaRecomendacionCoer = new JTextArea(3, 24);
         this.botonAccionMapaFicha = new JButton("Seleccione una Provincia en el Mapa");
@@ -383,6 +383,42 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
      */
     public JLabel getEtiquetaFichaSeveridad() {
         return lblFichaSeveridad;
+    }
+
+    /**
+     * Retorna la unidad pluvial activa según el modo ({@code "mm/h"} en vivo, {@code "mm/día"} en simulador).
+     *
+     * @return cadena de unidad pluvial activa.
+     */
+    public String obtenerUnidadLluviaActiva() {
+        return (controlador != null && controlador.esModoTiempoRealEnVivo()) ? "mm/h" : "mm/día";
+    }
+
+    /**
+     * Retorna el badge superior de precipitación media regional.
+     *
+     * @return instancia de {@link JLabel}.
+     */
+    public JLabel getEtiquetaKpiLluvia() {
+        return etiquetaKpiLluvia;
+    }
+
+    /**
+     * Retorna la línea métrica de intensidad/lluvia en la tarjeta de diagnóstico.
+     *
+     * @return instancia de {@link JLabel}.
+     */
+    public JLabel getEtiquetaFichaMetricasDia() {
+        return lblFichaMetricasDia;
+    }
+
+    /**
+     * Retorna la tabla de alertas activas por distrito.
+     *
+     * @return instancia de {@link JTable}.
+     */
+    public JTable getTablaDistritos() {
+        return tablaDistritos;
     }
 
     /**
@@ -1580,6 +1616,7 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
         int alertasActivas = rojas + naranjas;
 
         boolean enVivo = (params != null && params.isModoTiempoRealEnVivo());
+        String unidadLluvia = obtenerUnidadLluviaActiva();
         EstadoDiaSimulado estDia = controlador.getEstadoDiaActivo();
         String modoTxt = enVivo
                 ? "Modo: Clima de Hoy"
@@ -1591,7 +1628,7 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
                 BorderFactory.createLineBorder(TemaVisualSIHC.interpolarColor(colModo, TemaVisualSIHC.FONDO_TARJETA, 0.35), 1),
                 BorderFactory.createEmptyBorder(4, 8, 4, 8)));
 
-        etiquetaKpiLluvia.setText("Lluvia Media: " + TemaVisualSIHC.formatearDecimal(lluviaReg, 1) + " mm/día");
+        etiquetaKpiLluvia.setText("Lluvia Media: " + TemaVisualSIHC.formatearDecimal(lluviaReg, 1) + " " + unidadLluvia);
         etiquetaKpiAlertas.setText("Alertas Activas: " + alertasActivas);
         Color colAl = (rojas > 0)
                 ? TemaVisualSIHC.COLOR_ROJO
@@ -1609,7 +1646,11 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
                     ? n.getPadre().getEntidad().getNombre()
                     : "Piura";
         }
-        modeloTablaDistritos.actualizarAlertas(alertasOrdenadas, provincias);
+        modeloTablaDistritos.actualizarAlertas(alertasOrdenadas, provincias, enVivo);
+        if (tablaDistritos.getColumnModel().getColumnCount() > 1) {
+            tablaDistritos.getColumnModel().getColumn(1).setHeaderValue("Lluvia (" + unidadLluvia + ")");
+            tablaDistritos.getTableHeader().repaint();
+        }
         panelRiosYRepresas.actualizarBalance(controlador.getBalanceCuencas());
 
         if (nodoSeleccionado == null) {
@@ -1628,8 +1669,10 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
         double api = ent.getEstadoActualSimulado().getSaturacionAntecedenteSueloAPI();
         double probHuaico = (al != null) ? al.getProbabilidadHuaicoPorcentaje() : 0.0;
         double horas = exploradorSatelital.getHorasProyeccion();
+        boolean enVivo = (controlador != null && controlador.esModoTiempoRealEnVivo());
+        String unidadLluvia = obtenerUnidadLluviaActiva();
         CalculadoraVolumenPluvial vol = new CalculadoraVolumenPluvial(
-                lluvia, horas, ent.getPendienteTerrenoPorcentaje(), api);
+                lluvia, horas, ent.getPendienteTerrenoPorcentaje(), api, enVivo);
 
         String tituloTerritorio = ent.getNombre();
         if (ent.getNivel() == NivelJerarquia.PROVINCIA) {
@@ -1664,8 +1707,9 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
                 BorderFactory.createEmptyBorder(4, 8, 4, 8)));
 
         double lluviaVisual = (lluvia < 0.15 && vol.getLitrosAcumulados() <= 0.0001) ? 0.0 : lluvia;
+        String prefijoLluvia = enVivo ? "Intensidad Actual: " : "Lluvia del Día: ";
         lblFichaMetricasDia.setText(
-                "Lluvia del Día: " + TemaVisualSIHC.formatearDecimal(lluviaVisual, 1) + " mm/día"
+                prefijoLluvia + TemaVisualSIHC.formatearDecimal(lluviaVisual, 1) + " " + unidadLluvia
                 + "  |  Suelo: " + TemaVisualSIHC.formatearDecimal(api, 0) + "%");
         lblFichaMetricasLinea2.setText(
                 "Riesgo de Huaico: " + TemaVisualSIHC.formatearDecimal(probHuaico, 0) + "%"
@@ -1962,11 +2006,17 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
         private static final String[] COLUMNAS = {"Distrito", "Lluvia", "Estado / Fenómeno"};
         private transient AlertaEmergencia[] filas = new AlertaEmergencia[0];
         private String[] provincias = new String[0];
+        private boolean modoEnVivo = true;
 
-        void actualizarAlertas(AlertaEmergencia[] nuevasFilas, String[] nuevasProvincias) {
+        void actualizarAlertas(AlertaEmergencia[] nuevasFilas, String[] nuevasProvincias, boolean enVivo) {
             this.filas = (nuevasFilas != null) ? nuevasFilas : new AlertaEmergencia[0];
             this.provincias = (nuevasProvincias != null) ? nuevasProvincias : new String[0];
+            this.modoEnVivo = enVivo;
             fireTableDataChanged();
+        }
+
+        String obtenerUnidadLluvia() {
+            return modoEnVivo ? "mm/h" : "mm/día";
         }
 
         AlertaEmergencia obtenerAlertaEn(int fila) {
@@ -1995,6 +2045,9 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
 
         @Override
         public String getColumnName(int column) {
+            if (column == 1) {
+                return "Lluvia (" + obtenerUnidadLluvia() + ")";
+            }
             return COLUMNAS[column];
         }
 
@@ -2006,9 +2059,10 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
                     return al.getNombreTerritorio();
                 case 1:
                     double mm = al.getPrecipitacionEstimadaMm();
+                    String sufijo = " " + obtenerUnidadLluvia();
                     return (mm < 0.15)
-                            ? "0.0 mm"
-                            : TemaVisualSIHC.formatearDecimal(mm, 1) + " mm";
+                            ? "0.0" + sufijo
+                            : TemaVisualSIHC.formatearDecimal(mm, 1) + sufijo;
                 case 2:
                     return etiquetaCortaFenomeno(
                             al.getFenomeno(), al.getSeveridad(), al.getPrecipitacionEstimadaMm());
@@ -2078,7 +2132,8 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
                 ((JComponent) c).setToolTipText(al.getNombreTerritorio()
                         + " (Prov. " + modelo.obtenerProvinciaEn(row) + ") — "
                         + al.getFenomeno().getEtiqueta()
-                        + " (" + TemaVisualSIHC.formatearDecimal(al.getPrecipitacionEstimadaMm(), 1) + " mm/día)");
+                        + " (" + TemaVisualSIHC.formatearDecimal(al.getPrecipitacionEstimadaMm(), 1)
+                        + " " + modelo.obtenerUnidadLluvia() + ")");
             }
             return c;
         }

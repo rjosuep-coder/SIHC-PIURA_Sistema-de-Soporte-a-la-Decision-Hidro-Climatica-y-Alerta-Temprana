@@ -1,0 +1,32 @@
+# Salidas de compilación y empaquetado
+target/
+build/
+out/
+dist/
+*.class
+*.jar
+*.war
+*.ear
+*.exe
+*.msi
+
+# Carpetas de herramientas de agentes
+.agents/
+
+# Archivos de IDE y editores
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+nbproject/private/
+
+# Archivos temporales y del sistema operativo
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log
+*.tmp
+*.swp
+*~

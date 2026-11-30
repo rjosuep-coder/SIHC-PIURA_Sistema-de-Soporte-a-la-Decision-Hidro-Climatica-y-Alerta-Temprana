@@ -91,6 +91,25 @@ Para comprobar los renderizados de los 3 niveles sin abrir la ventana interactiv
 ejecutar.bat --prueba-headless
 ```
 
+### Generar y Ejecutar la Versión Portable Nativa (`SIHC-PIURA.exe`)
+Para generar una distribución portable de Windows (incluye su propio *runtime* Java embebido, los 74 polígonos INEI, los 9 mapas satelitales, el ícono `icono_sihc.ico` y el CSV de muestra, sin requerir Java instalado en la PC de destino), ejecute con JDK 21+/25:
+
+```bat
+generar_exe.bat
+```
+
+Esto genera la carpeta portable **`dist\SIHC-PIURA\`**, lista para copiar a cualquier PC o memoria USB. Para abrir la aplicación directamente:
+
+```bat
+dist\SIHC-PIURA\SIHC-PIURA.exe
+```
+
+También puede verificar la carga de recursos internos desde cualquier directorio ejecutando:
+
+```bat
+dist\SIHC-PIURA\SIHC-PIURA.exe --verificar-ui
+```
+
 ### Compilación manual con `javac` (o Maven)
 ```powershell
 New-Item -ItemType Directory -Force target\classes | Out-Null

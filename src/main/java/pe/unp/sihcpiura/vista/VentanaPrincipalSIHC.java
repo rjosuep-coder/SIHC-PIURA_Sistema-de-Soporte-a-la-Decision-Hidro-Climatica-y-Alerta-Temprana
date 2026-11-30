@@ -16,8 +16,12 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
 import java.time.LocalDate;
+import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -195,6 +199,7 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
         this.controlador.ejecutarSimulacion(paramsInicio);
 
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        configurarIconoVentana();
         setPreferredSize(new Dimension(1480, 900));
         setMinimumSize(new Dimension(1260, 760));
         getContentPane().setBackground(TemaVisualSIHC.FONDO_LIENZO_PROFUNDO);
@@ -650,6 +655,31 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
         }
         RegistroHidroClimatico[] respaldo65 = ClienteTelemetriaOpenMeteo.construirRespaldo65Distritos(nodosDist, 21.4);
         return ParametrosSimulacion.paraTiempoRealEnVivo65Distritos(ubigeos, respaldo65, 46.0);
+    }
+
+    private void configurarIconoVentana() {
+        try (InputStream flujo = VentanaPrincipalSIHC.class.getResourceAsStream("/icono_sihc.png")) {
+            if (flujo != null) {
+                BufferedImage icono = ImageIO.read(flujo);
+                if (icono != null) {
+                    setIconImage(icono);
+                    return;
+                }
+            }
+        } catch (Exception ex) {
+            // Ignorar si no existe el icono en classpath y probar respaldo local
+        }
+        File archivoLocal = new File("src/main/resources/icono_sihc.png");
+        if (archivoLocal.isFile()) {
+            try (InputStream flujoLocal = new FileInputStream(archivoLocal)) {
+                BufferedImage iconoLocal = ImageIO.read(flujoLocal);
+                if (iconoLocal != null) {
+                    setIconImage(iconoLocal);
+                }
+            } catch (Exception ex) {
+                // Continuar sin icono personalizado si el archivo no puede leerse
+            }
+        }
     }
 
     private JPanel construirBarraSuperior() {

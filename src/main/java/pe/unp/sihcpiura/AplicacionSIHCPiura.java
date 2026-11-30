@@ -4,8 +4,11 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
 import javax.swing.SwingUtilities;
 
+import pe.unp.sihcpiura.datos.CartografiaSatelitalPiura;
 import pe.unp.sihcpiura.datos.CatalogoEscenariosReales;
 import pe.unp.sihcpiura.estructuras.NodoArbolTerritorial;
 import pe.unp.sihcpiura.modelo.EscenarioSimulacion;
@@ -65,6 +68,21 @@ public final class AplicacionSIHCPiura {
     }
 
     private static void ejecutarVerificacionHeadless() {
+        CartografiaSatelitalPiura cartografia = new CartografiaSatelitalPiura();
+        int poligonos = cartografia.contarPoligonosCargados();
+        int mapas = cartografia.contarImagenesCargadas();
+        if (poligonos != 74 || mapas != 9) {
+            throw new IllegalStateException("Recursos cartográficos incompletos desde classpath/JAR: polígonos="
+                    + poligonos + ", mapas=" + mapas);
+        }
+        try (InputStream flujoIcono = AplicacionSIHCPiura.class.getResourceAsStream("/icono_sihc.png")) {
+            if (flujoIcono == null) {
+                throw new IllegalStateException("No se encontró /icono_sihc.png dentro del classpath/JAR.");
+            }
+        } catch (IOException ex) {
+            throw new IllegalStateException("Error verificando /icono_sihc.png: " + ex.getMessage(), ex);
+        }
+
         ControladorSimulacionPiura controlador = new ControladorSimulacionPiura();
         controlador.inicializarSistemaCompleto();
 
@@ -106,7 +124,8 @@ public final class AplicacionSIHCPiura {
         renderizarOffscreen(explorador, 800, 600);
 
         explorador.detenerAnimaciones();
-        System.out.println("SIHC-PIURA [Verificación UI Headless OK]: Niveles 1-3 (4:3) y Escena 3D sobre suelo (15m-12h) sin errores.");
+        System.out.println("SIHC-PIURA [Verificación UI Headless OK]: " + poligonos + " polígonos, "
+                + mapas + " mapas 4:3, icono classpath y Escena 3D (15m-12h) verificados.");
     }
 
     private static void renderizarOffscreen(Container contenedor, int ancho, int alto) {

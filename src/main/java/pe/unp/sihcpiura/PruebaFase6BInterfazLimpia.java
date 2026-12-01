@@ -141,21 +141,27 @@ public class PruebaFase6BInterfazLimpia {
                     - entPaita.getEstadoActualSimulado().getTemperaturaAireC()) > 3.0,
                     "Las provincias deben conservar meteorología diferenciada (no valores idénticos).");
 
-            // Verificar que las URLs de Open-Meteo pidan 'current=' con 'cloud_cover' + 'hourly=...' y nunca 'daily='
+            // Verificar que las URLs de Open-Meteo pidan 'current=' con 'cloud_cover' + 'hourly=precipitation,rain,showers' + 'models=best_match' y nunca 'daily='
             NodoArbolTerritorial[] nodos65 = ctrl.getArbolTerritorial()
                     .obtenerNodosPorNivel(NivelJerarquia.DISTRITO);
             String url1 = ClienteTelemetriaOpenMeteo.construirUrlPronostico(-5.0892, -81.1144);
             String urlLote = ClienteTelemetriaOpenMeteo.construirUrlPronosticoLote(nodos65, 0, 10);
             String url8 = ClienteTelemetriaOpenMeteo.construirUrlPronostico8Provincias();
-            verificar(url1.contains("hourly=precipitation,rain,showers,weather_code")
-                            && url1.contains("cloud_cover") && !url1.contains("daily="),
-                    "URL individual debe solicitar cloud_cover y hourly sin daily=.");
-            verificar(urlLote.contains("hourly=precipitation,rain,showers,weather_code")
-                            && urlLote.contains("cloud_cover") && !urlLote.contains("daily="),
-                    "URL por lotes debe solicitar cloud_cover y hourly sin daily=.");
-            verificar(url8.contains("hourly=precipitation,rain,showers,weather_code")
-                            && url8.contains("cloud_cover") && !url8.contains("daily="),
-                    "URL de 8 provincias debe solicitar cloud_cover y hourly sin daily=.");
+            verificar(url1.contains("hourly=precipitation,rain,showers&")
+                            && url1.contains("models=best_match")
+                            && url1.contains("cloud_cover")
+                            && !url1.contains("daily="),
+                    "URL individual debe solicitar cloud_cover, hourly=precipitation,rain,showers y models=best_match sin daily=.");
+            verificar(urlLote.contains("hourly=precipitation,rain,showers&")
+                            && urlLote.contains("models=best_match")
+                            && urlLote.contains("cloud_cover")
+                            && !urlLote.contains("daily="),
+                    "URL por lotes debe solicitar cloud_cover, hourly=precipitation,rain,showers y models=best_match sin daily=.");
+            verificar(url8.contains("hourly=precipitation,rain,showers&")
+                            && url8.contains("models=best_match")
+                            && url8.contains("cloud_cover")
+                            && !url8.contains("daily="),
+                    "URL de 8 provincias debe solicitar cloud_cover, hourly=precipitation,rain,showers y models=best_match sin daily=.");
 
             // Verificar unidad mm/h en toda la interfaz en Modo En Vivo (Clima de Hoy)
             verificar("mm/h".equals(ventana.obtenerUnidadLluviaActiva())
@@ -196,37 +202,37 @@ public class PruebaFase6BInterfazLimpia {
                             && ctrl.getColaEmergencias().contarPorSeveridad(NivelSeveridad.NARANJA_PELIGRO) == 0,
                     "Respaldo offline en Clima de Hoy debe tener 0 alertas rojas o naranjas.");
 
-            // 1) Paita seco aunque exista bloque 'daily' o 'hourly' en 0.0 -> debe mantenerse en 0.0 mm/h
-            String jsonPaitaSeco = "{\"current\":{\"time\":\"2026-11-30T13:58\",\"precipitation\":0.0,"
-                    + "\"rain\":0.0,\"showers\":0.0,\"weather_code\":2,\"cloud_cover\":20,"
-                    + "\"relative_humidity_2m\":68,\"cape\":150},"
-                    + "\"hourly\":{\"precipitation\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"
-                    + "\"rain\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"
-                    + "\"showers\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"
-                    + "\"weather_code\":[1,1,2,2,2,2,2,2,2,2,2,2,2,2,2]},"
-                    + "\"daily\":{\"precipitation_sum\":[17.2],\"rain_sum\":[17.2]}}";
-            RegistroHidroClimatico paitaSinDaily = ClienteTelemetriaOpenMeteo.parsearRespuestaClimaActual(
-                    jsonPaitaSeco, entPaita, 21.4);
-            verificar(paitaSinDaily.getPrecipitacionPluvialMm() == 0.0,
-                    "Paita en hora seca debe mantenerse estrictamente en 0.0 mm/h.");
+            // 1) Noche costera seca con alta humedad (88%), cielo cubierto (95%) y CAPE (650) pero precipitation=0.0 -> 0.0 mm/h estrictos
+            //    (aunque la hora siguiente [índice 1] tenga 6.0 mm/h, no debe contaminar la hora en curso [índice 0])
+            String jsonNocheHumedaSeca = "{\"current\":{\"time\":\"2026-12-01T00:30\",\"precipitation\":0.0,"
+                    + "\"rain\":0.0,\"showers\":0.0,\"weather_code\":3,\"cloud_cover\":95,"
+                    + "\"relative_humidity_2m\":88,\"cape\":650},"
+                    + "\"hourly\":{\"precipitation\":[0.0,6.0,0.0,0.0],"
+                    + "\"rain\":[0.0,6.0,0.0,0.0],"
+                    + "\"showers\":[0.0,0.0,0.0,0.0]}}";
+            RegistroHidroClimatico nocheSecaPaita = ClienteTelemetriaOpenMeteo.parsearRespuestaClimaActual(
+                    jsonNocheHumedaSeca, entPaita, 21.4);
+            verificar(nocheSecaPaita.getPrecipitacionPluvialMm() == 0.0,
+                    "Noche húmeda/nublada sin precipitación (precipitation=0.0) debe dar estrictamente 0.0 mm/h, obtenido: "
+                            + nocheSecaPaita.getPrecipitacionPluvialMm());
 
-            // 2) Ruido de llovizna (< 0.25 mm) con weather_code=3 sin disparo convectivo -> 0.0 mm/h
-            String jsonNieblaPaita = "{\"current\":{\"time\":\"2026-11-30T10:00\",\"rain\":0.18,\"showers\":0.0,"
-                    + "\"weather_code\":3,\"cloud_cover\":60,\"relative_humidity_2m\":70,\"cape\":150,\"precipitation\":0.18}}";
+            // 2) Traza < 0.35 mm con código sin lluvia (weather_code=3) -> 0.0 mm/h
+            String jsonNieblaPaita = "{\"current\":{\"time\":\"2026-12-01T00:30\",\"rain\":0.30,\"showers\":0.0,"
+                    + "\"weather_code\":3,\"cloud_cover\":90,\"relative_humidity_2m\":85,\"cape\":500,\"precipitation\":0.30}}";
             RegistroHidroClimatico nieblaPaita = ClienteTelemetriaOpenMeteo.parsearRespuestaClimaActual(
                     jsonNieblaPaita, entPaita, 21.4);
             verificar(nieblaPaita.getPrecipitacionPluvialMm() == 0.0,
-                    "Ruido < 0.25 mm con weather_code=3 sin disparo convectivo debe filtrarse a 0.0 mm/h.");
+                    "Traza < 0.35 mm con weather_code=3 sin código de lluvia debe filtrarse a 0.0 mm/h.");
 
-            // 3) Aguacero convectivo vespertino en Paita subestimado en 0.3 mm/15min -> calibra a >= 4.5 mm/h
-            String jsonAguaceroPaita = "{\"current\":{\"time\":\"2026-11-30T13:58\",\"temperature_2m\":27.4,"
-                    + "\"relative_humidity_2m\":84,\"precipitation\":0.3,\"rain\":0.2,\"showers\":0.1,"
-                    + "\"weather_code\":63,\"cloud_cover\":95,\"cape\":750}}";
-            RegistroHidroClimatico aguaceroPaita = ClienteTelemetriaOpenMeteo.parsearRespuestaClimaActual(
-                    jsonAguaceroPaita, entPaita, 24.8);
-            verificar(aguaceroPaita.getPrecipitacionPluvialMm() >= 4.5,
-                    "Aguacero convectivo en Paita (WMO 63, HR=84%, CAPE=750) debe calibrarse a >= 4.5 mm/h, obtenido: "
-                            + aguaceroPaita.getPrecipitacionPluvialMm());
+            // 3) Lluvia real reportada (3.4 mm, weather_code=61) -> ~3.4 mm/h (sin multiplicar ×4 ni inflar a 15+)
+            String jsonLluviaRealPaita = "{\"current\":{\"time\":\"2026-12-01T14:00\",\"temperature_2m\":27.4,"
+                    + "\"relative_humidity_2m\":84,\"precipitation\":3.4,\"rain\":2.8,\"showers\":0.6,"
+                    + "\"weather_code\":61,\"cloud_cover\":95,\"cape\":750}}";
+            RegistroHidroClimatico lluviaRealPaita = ClienteTelemetriaOpenMeteo.parsearRespuestaClimaActual(
+                    jsonLluviaRealPaita, entPaita, 24.8);
+            verificar(Math.abs(lluviaRealPaita.getPrecipitacionPluvialMm() - 3.4) < 0.01,
+                    "Lluvia real de 3.4 mm/h debe reportar ~3.4 mm/h sin multiplicar ×4, obtenido: "
+                            + lluviaRealPaita.getPrecipitacionPluvialMm());
 
             // Verificar que CalculadoraVolumenPluvial en Modo En Vivo (mm/h) NO divide entre 24
             CalculadoraVolumenPluvial volEnVivo6Mmh = new CalculadoraVolumenPluvial(
@@ -240,7 +246,7 @@ public class PruebaFase6BInterfazLimpia {
             ClasificadorAlertasHuaicos clasif = new ClasificadorAlertasHuaicos();
             BalanceHidrologicoCuenca balBase = new BalanceHidrologicoCuenca();
             ParametrosSimulacion paramsHorario = ParametrosSimulacion.paraTiempoRealEnVivo(
-                    "Paita", paitaSinDaily, 50.0);
+                    "Paita", nocheSecaPaita, 50.0);
             double[] intensidadesPrueba = {0.0, 1.5, 5.0, 10.0, 18.0};
             NivelSeveridad[] severidadesEsperadas = {
                 NivelSeveridad.VERDE_NORMAL,
@@ -258,14 +264,13 @@ public class PruebaFase6BInterfazLimpia {
                                 + severidadesEsperadas[k] + ", obtenido: " + sevObtenida);
             }
 
-            // 4) Lote de 65 distritos individuales (Paita seco, La Unión lluvia ligera y Sullana micro-orografía ±5%)
+            // 4) Lote de 65 distritos individuales (Paita seco, La Unión 1.8 mm/h y Sullana ~1.0 mm/h ±5%)
             NodoArbolTerritorial laUnionDist = ctrl.getTablaHashNodos().buscar("200110");
             verificar(laUnionDist != null, "Nodo La Unión (200110) requerido.");
             String jsonLotePrueba = "["
-                    + "{\"current\":{\"time\":\"2026-11-30T13:58\",\"temperature_2m\":23.2,\"relative_humidity_2m\":74,\"rain\":0.0,\"showers\":0.0,\"precipitation\":0.0,\"weather_code\":2,\"cloud_cover\":25,\"cape\":120},"
-                    + "\"daily\":{\"precipitation_sum\":[17.2],\"rain_sum\":[17.2]}},"
-                    + "{\"current\":{\"time\":\"2026-11-30T13:58\",\"temperature_2m\":25.4,\"relative_humidity_2m\":74,\"rain\":0.45,\"showers\":0.0,\"precipitation\":0.45,\"weather_code\":53,\"cloud_cover\":75,\"cape\":260}},"
-                    + "{\"current\":{\"time\":\"2026-11-30T13:58\",\"temperature_2m\":26.6,\"relative_humidity_2m\":70,\"rain\":0.25,\"showers\":0.0,\"precipitation\":0.25,\"weather_code\":51,\"cloud_cover\":70,\"cape\":210}}"
+                    + "{\"current\":{\"time\":\"2026-12-01T00:30\",\"temperature_2m\":22.5,\"relative_humidity_2m\":88,\"rain\":0.0,\"showers\":0.0,\"precipitation\":0.0,\"weather_code\":3,\"cloud_cover\":95,\"cape\":650}},"
+                    + "{\"current\":{\"time\":\"2026-12-01T00:30\",\"temperature_2m\":25.4,\"relative_humidity_2m\":79,\"rain\":1.8,\"showers\":0.0,\"precipitation\":1.8,\"weather_code\":53,\"cloud_cover\":85,\"cape\":260}},"
+                    + "{\"current\":{\"time\":\"2026-12-01T00:30\",\"temperature_2m\":26.6,\"relative_humidity_2m\":76,\"rain\":1.0,\"showers\":0.0,\"precipitation\":1.0,\"weather_code\":51,\"cloud_cover\":80,\"cape\":210}}"
                     + "]";
             String[] bloquesJson = ClienteTelemetriaOpenMeteo.dividirObjetosRaizJson(jsonLotePrueba);
             verificar(bloquesJson.length == 3,
@@ -291,7 +296,7 @@ public class PruebaFase6BInterfazLimpia {
             double llLaUnion = laUnionDist.getEntidad().getEstadoActualSimulado().getPrecipitacionPluvialMm();
             double llPaitaDespues = entPaita.getEstadoActualSimulado().getPrecipitacionPluvialMm();
             verificar(llPiuraCiudad == 0.0 && llPaitaDespues == 0.0 && Math.abs(llLaUnion - 1.8) < 0.02,
-                    "La Unión (0.45 mm/15m = 1.8 mm/h) debe coexistir con Paita/Piura secos (0.0 mm/h): Paita="
+                    "La Unión (1.8 mm/h) debe coexistir con Paita/Piura secos (0.0 mm/h): Paita="
                             + llPaitaDespues + ", Piura=" + llPiuraCiudad + ", La Unión=" + llLaUnion);
             CalculadoraVolumenPluvial volPaitaBatch = new CalculadoraVolumenPluvial(
                     llPaitaDespues, 2.0, entPaita.getPendienteTerrenoPorcentaje(),
@@ -305,7 +310,7 @@ public class PruebaFase6BInterfazLimpia {
             verificar(Math.abs(maxPiuraProv - 1.8) < 0.02,
                     "El máximo distrital de Provincia de Piura debe reflejar 1.8 mm/h de La Unión, obtenido: " + maxPiuraProv);
 
-            // Verificar micro-diferenciación acotada a ±5% en Sullana (0.25*4 = 1.0 mm/h -> 0.95..1.05 mm/h)
+            // Verificar micro-diferenciación acotada a ±5% en Sullana (1.0 mm/h -> 0.95..1.05 mm/h)
             double[] valoresSullana = new double[8];
             int distintosSullana = 0;
             for (int s = 1; s <= 8; s++) {

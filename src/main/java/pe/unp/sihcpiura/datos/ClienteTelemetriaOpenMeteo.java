@@ -315,7 +315,7 @@ public class ClienteTelemetriaOpenMeteo {
                 + "&longitude=" + lonStr
                 + "&current=temperature_2m,relative_humidity_2m,precipitation,rain,showers,weather_code,"
                 + "cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,cape"
-                + "&hourly=precipitation,rain,showers,weather_code&forecast_days=1&timezone=America/Lima";
+                + "&hourly=precipitation,rain,showers&forecast_days=1&models=best_match&timezone=America/Lima";
     }
 
     /**
@@ -345,7 +345,7 @@ public class ClienteTelemetriaOpenMeteo {
                 + "&longitude=" + lons
                 + "&current=temperature_2m,relative_humidity_2m,precipitation,rain,showers,weather_code,"
                 + "cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,cape"
-                + "&hourly=precipitation,rain,showers,weather_code&forecast_days=1&timezone=America/Lima";
+                + "&hourly=precipitation,rain,showers&forecast_days=1&models=best_match&timezone=America/Lima";
     }
 
     /**
@@ -368,7 +368,7 @@ public class ClienteTelemetriaOpenMeteo {
                 + "&longitude=" + lons
                 + "&current=temperature_2m,relative_humidity_2m,precipitation,rain,showers,weather_code,"
                 + "cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,cape"
-                + "&hourly=precipitation,rain,showers,weather_code&forecast_days=1&timezone=America/Lima";
+                + "&hourly=precipitation,rain,showers&forecast_days=1&models=best_match&timezone=America/Lima";
     }
 
     /**
@@ -443,14 +443,16 @@ public class ClienteTelemetriaOpenMeteo {
         double rainRaw = extraerValorNumericoJson(json, "rain");
         double showersRaw = extraerValorNumericoJson(json, "showers");
         double weatherCode = extraerValorNumericoJson(json, "weather_code");
-        double cloudCoverRaw = extraerValorNumericoJson(json, "cloud_cover");
+
+        double pActualRaw = maximoValido(precipRaw, maximoValido(rainRaw, showersRaw));
+        double pActual = Double.isNaN(pActualRaw) ? 0.0 : Math.max(0.0, pActualRaw);
 
         int horaActual = extraerHoraActualDesdeJson(json);
-        double maxHourlyPrecip = extraerMaximoVentanaHorariaJson(json, "precipitation", horaActual);
-        double maxHourlyRain = extraerMaximoVentanaHorariaJson(json, "rain", horaActual);
-        double maxHourlyShowers = extraerMaximoVentanaHorariaJson(json, "showers", horaActual);
-        double maxHourlyWmo = extraerMaximoVentanaHorariaJson(json, "weather_code", horaActual);
-        double maxHourlyWindowRaw = maximoValido(maxHourlyPrecip, maximoValido(maxHourlyRain, maxHourlyShowers));
+        double hPrecip = extraerValorHoraActualJson(json, "precipitation", horaActual);
+        double hRain = extraerValorHoraActualJson(json, "rain", horaActual);
+        double hShowers = extraerValorHoraActualJson(json, "showers", horaActual);
+        double pHoraRaw = maximoValido(hPrecip, maximoValido(hRain, hShowers));
+        double pHoraCurso = Double.isNaN(pHoraRaw) ? 0.0 : Math.max(0.0, pHoraRaw);
 
         double presion = clamp(
                 leerConRespaldo(json, "surface_pressure", 1012.0 * Math.exp(-altitudMsnm / 8400.0)),
@@ -460,61 +462,14 @@ public class ClienteTelemetriaOpenMeteo {
         double dirViento = clamp(leerConRespaldo(json, "wind_direction_10m", 210.0), 0.0, 360.0);
         double cape = Math.max(0.0, leerConRespaldo(json, "cape", 250.0));
 
+        // Precipitación horaria en vivo estrictamente real (sin síntesis por humedad/nubes/CAPE ni multiplicador ×4)
+        double lluviaBaseMmh = Math.max(pActual, pHoraCurso);
         double intensidadHorariaMmh;
-        boolean esJsonMinimo = Double.isNaN(weatherCode)
-                && Double.isNaN(cloudCoverRaw)
-                && Double.isNaN(rainRaw)
-                && Double.isNaN(showersRaw)
-                && Double.isNaN(maxHourlyWindowRaw);
-        if (esJsonMinimo) {
-            intensidadHorariaMmh = Double.isNaN(precipRaw) ? 0.0 : Math.max(0.0, precipRaw);
+        boolean sinCodigoPrecip = Double.isNaN(weatherCode) || weatherCode < 51.0;
+        if (lluviaBaseMmh < 0.2 || (lluviaBaseMmh < 0.35 && sinCodigoPrecip)) {
+            intensidadHorariaMmh = 0.0;
         } else {
-            double paso15Min = !Double.isNaN(precipRaw)
-                    ? Math.max(0.0, precipRaw)
-                    : (!Double.isNaN(rainRaw)
-                            ? Math.max(0.0, rainRaw)
-                            : (!Double.isNaN(showersRaw) ? Math.max(0.0, showersRaw) : 0.0));
-            double maxHourlyWindowMmh = Double.isNaN(maxHourlyWindowRaw) ? 0.0 : Math.max(0.0, maxHourlyWindowRaw);
-            int codigoEfectivo = (int) Math.round(Math.max(
-                    Double.isNaN(weatherCode) ? 0.0 : weatherCode,
-                    Double.isNaN(maxHourlyWmo) ? 0.0 : maxHourlyWmo));
-            boolean disparoConvectivo = !Double.isNaN(cloudCoverRaw)
-                    && humedad >= 78.0
-                    && cloudCoverRaw >= 85.0
-                    && cape >= 400.0;
-            boolean cieloSeco = (paso15Min < 0.25)
-                    && (maxHourlyWindowMmh < 0.2)
-                    && (codigoEfectivo < 51);
-
-            if (cieloSeco && !disparoConvectivo) {
-                intensidadHorariaMmh = 0.0;
-            } else {
-                double tasaDesde15Min = (paso15Min >= 0.15 || codigoEfectivo >= 51) ? (paso15Min * 4.0) : 0.0;
-                double tasaBase = Math.max(tasaDesde15Min, maxHourlyWindowMmh);
-                double factorConv = 1.0
-                        + clamp((humedad - 72.0) / 35.0, 0.0, 0.55)
-                        + clamp((cape - 300.0) / 1500.0, 0.0, 0.85);
-
-                double pisoWmo = 0.0;
-                if (codigoEfectivo >= 95) {
-                    pisoWmo = 15.0;
-                } else if (codigoEfectivo == 65 || codigoEfectivo == 82) {
-                    pisoWmo = 14.0;
-                } else if (codigoEfectivo == 63 || codigoEfectivo == 81) {
-                    pisoWmo = 7.5;
-                } else if (codigoEfectivo == 61 || codigoEfectivo == 80) {
-                    pisoWmo = 4.5;
-                } else if (disparoConvectivo) {
-                    pisoWmo = 4.5;
-                }
-
-                if (codigoEfectivo >= 61 || disparoConvectivo) {
-                    double umbralConv = pisoWmo * (0.92 + 0.35 * clamp((cape - 250.0) / 1200.0, 0.0, 1.0));
-                    intensidadHorariaMmh = Math.max(tasaBase * factorConv, umbralConv);
-                } else {
-                    intensidadHorariaMmh = tasaBase;
-                }
-            }
+            intensidadHorariaMmh = lluviaBaseMmh;
         }
         intensidadHorariaMmh = clamp(Math.round(intensidadHorariaMmh * 100.0) / 100.0, 0.0, 90.0);
 
@@ -676,16 +631,16 @@ public class ClienteTelemetriaOpenMeteo {
     }
 
     /**
-     * Extrae el valor máximo de un arreglo horario {@code "hourly":{"clave":[...]}} dentro de la
-     * ventana activa de 3 horas {@code [horaCentro - 1, horaCentro, horaCentro + 1]}.
+     * Extrae el valor horario exacto de un arreglo {@code "hourly":{"clave":[...]}} únicamente para
+     * el índice de la hora local en curso ({@code indice == horaActual}), sin mezclar horas pasadas ni futuras.
      *
      * @param json respuesta JSON de Open-Meteo.
      * @param clave nombre de la serie horaria.
-     * @param horaCentro hora actual de referencia (0..23).
-     * @return máximo dentro de la ventana de 3 horas o {@code Double.NaN} si no existe.
+     * @param horaActual hora local en curso (0..23).
+     * @return valor numérico de la hora en curso o {@code Double.NaN} si no existe.
      */
-    public static double extraerMaximoVentanaHorariaJson(String json, String clave, int horaCentro) {
-        if (json == null || clave == null || clave.isEmpty()) {
+    public static double extraerValorHoraActualJson(String json, String clave, int horaActual) {
+        if (json == null || clave == null || clave.isEmpty() || horaActual < 0) {
             return Double.NaN;
         }
         String bloqueHorario = extraerSubObjetoPorClave(json, "hourly");
@@ -706,30 +661,28 @@ public class ClienteTelemetriaOpenMeteo {
             posCierre = bloqueHorario.length();
         }
         String contenido = bloqueHorario.substring(posCorchete + 1, posCierre);
-        double maximo = Double.NaN;
         int indice = 0;
         int inicio = 0;
         for (int i = 0; i <= contenido.length(); i++) {
             if (i == contenido.length() || contenido.charAt(i) == ',') {
-                String token = contenido.substring(inicio, i).trim();
-                if (Math.abs(indice - horaCentro) <= 1
-                        && !token.isEmpty()
-                        && !token.startsWith("\"")
-                        && !"null".equalsIgnoreCase(token)) {
-                    try {
-                        double val = Double.parseDouble(token);
-                        if (!Double.isNaN(val)) {
-                            maximo = Double.isNaN(maximo) ? val : Math.max(maximo, val);
+                if (indice == horaActual) {
+                    String token = contenido.substring(inicio, i).trim();
+                    if (!token.isEmpty()
+                            && !token.startsWith("\"")
+                            && !"null".equalsIgnoreCase(token)) {
+                        try {
+                            return Double.parseDouble(token);
+                        } catch (NumberFormatException ex) {
+                            return Double.NaN;
                         }
-                    } catch (NumberFormatException ex) {
-                        // Ignorar elemento no numérico
                     }
+                    return Double.NaN;
                 }
                 indice++;
                 inicio = i + 1;
             }
         }
-        return maximo;
+        return Double.NaN;
     }
 
     private static double maximoValido(double a, double b) {

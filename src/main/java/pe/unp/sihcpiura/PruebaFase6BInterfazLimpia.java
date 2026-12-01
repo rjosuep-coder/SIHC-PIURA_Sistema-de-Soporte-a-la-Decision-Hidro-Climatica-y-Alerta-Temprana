@@ -179,6 +179,19 @@ public class PruebaFase6BInterfazLimpia {
             verificar(headerCol1Vivo.contains("mm/h") && celdaCol1Vivo.contains("mm/h"),
                     "La tabla de distritos debe mostrar 'mm/h' en encabezado y celdas durante Modo En Vivo.");
 
+            // Verificar transparencia del panel de cuencas en Modo En Vivo (sin % falso de sensor físico)
+            verificar("ESCORRENTÍA ESTIMADA EN CUENCAS (REFERENCIA)".equals(ventana.getTituloSeccionCuencas()),
+                    "El título del panel de cuencas en Modo En Vivo debe indicar escorrentía estimada.");
+            verificar(ventana.getEtiquetaNotaCuencas().isVisible()
+                            && ventana.getEtiquetaNotaCuencas().getText().contains("no mide compuertas físicas"),
+                    "En Modo En Vivo debe mostrarse la nota aclaratoria de ausencia de sensores PECHP.");
+            String resumenCuencasVivo = ventana.getResumenCuencasVisible();
+            verificar(resumenCuencasVivo.contains("Est. modelo:")
+                            && resumenCuencasVivo.contains("Sin sensor PECHP")
+                            && !resumenCuencasVivo.contains("46%"),
+                    "Las barras de cuencas en Modo En Vivo deben indicar 'Est. modelo' sin simular '46%': "
+                            + resumenCuencasVivo);
+
             // Respaldo sin conexión en modo En Vivo: costa/valle en 0.0 mm/h, sierra < 1.0 mm/h y 0 alertas activas
             RegistroHidroClimatico[] respaldo65 = ClienteTelemetriaOpenMeteo.construirRespaldo65Distritos(nodos65, 21.4);
             String[] ubigeos65 = new String[nodos65.length];
@@ -364,6 +377,10 @@ public class PruebaFase6BInterfazLimpia {
                                     .contains("mm/día")
                             && String.valueOf(ventana.getTablaDistritos().getValueAt(0, 1)).contains("mm/día"),
                     "En Simulador Día a Día toda la UI debe mostrar 'mm/día'.");
+            verificar("ESTADO SIMULADO DE RÍOS Y REPRESAS DE PIURA".equals(ventana.getTituloSeccionCuencas())
+                            && !ventana.getEtiquetaNotaCuencas().isVisible()
+                            && ventana.getResumenCuencasVisible().contains("%"),
+                    "En Simulador Día a Día el panel de cuencas debe mostrar el estado simulado con porcentaje de embalse.");
             ventana.seleccionarFechaInicioExacta(12, 11);
             verificar(ctrl.getColaEmergencias().contarPorSeveridad(NivelSeveridad.ROJO_EMERGENCIA_CRITICA) == 0,
                     "Noviembre seco por defecto debe iniciar con 0 alertas rojas.");

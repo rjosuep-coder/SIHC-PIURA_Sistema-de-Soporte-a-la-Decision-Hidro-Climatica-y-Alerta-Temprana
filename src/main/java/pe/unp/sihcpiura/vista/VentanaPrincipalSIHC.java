@@ -175,6 +175,9 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
     private final JLabel lblFichaMetricasLinea2;
     private final JTextArea areaRecomendacionCoer;
     private final JButton botonAccionMapaFicha;
+    private JPanel seccionCuencas;
+    private String tituloSeccionCuencasActual = "ESCORRENTÍA ESTIMADA EN CUENCAS (REFERENCIA)";
+    private final JLabel lblNotaCuencas;
     private final PanelEstadoRiosYRepresas panelRiosYRepresas;
     private final ModeloTablaDistritos modeloTablaDistritos;
     private final JTable tablaDistritos;
@@ -305,6 +308,11 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
         this.lblFichaMetricasLinea2 = new JLabel("Riesgo de Huaico: 0%  |  Altitud: 29 m");
         this.areaRecomendacionCoer = new JTextArea(3, 24);
         this.botonAccionMapaFicha = new JButton("Seleccione una Provincia en el Mapa");
+        this.lblNotaCuencas = new JLabel(
+                "Estimación hidrológica desde lluvia en vivo (no mide compuertas físicas).");
+        this.lblNotaCuencas.setFont(new Font(Font.SANS_SERIF, Font.ITALIC, 9));
+        this.lblNotaCuencas.setForeground(TemaVisualSIHC.TEXTO_ATENUADO);
+        this.lblNotaCuencas.setBorder(BorderFactory.createEmptyBorder(2, 4, 1, 4));
         this.panelRiosYRepresas = new PanelEstadoRiosYRepresas();
         this.modeloTablaDistritos = new ModeloTablaDistritos();
         this.tablaDistritos = new JTable(modeloTablaDistritos);
@@ -419,6 +427,33 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
      */
     public JTable getTablaDistritos() {
         return tablaDistritos;
+    }
+
+    /**
+     * Retorna el título actual de la tarjeta de cuencas y represas.
+     *
+     * @return título de sección vigente según el modo activo.
+     */
+    public String getTituloSeccionCuencas() {
+        return tituloSeccionCuencasActual;
+    }
+
+    /**
+     * Retorna la nota aclaratoria inferior del panel de cuencas y represas.
+     *
+     * @return instancia de {@link JLabel}.
+     */
+    public JLabel getEtiquetaNotaCuencas() {
+        return lblNotaCuencas;
+    }
+
+    /**
+     * Retorna el resumen textual actualmente renderizado en las barras de cuencas/represas.
+     *
+     * @return texto concatenado de las 4 barras.
+     */
+    public String getResumenCuencasVisible() {
+        return panelRiosYRepresas.obtenerResumenTextoVisible();
     }
 
     /**
@@ -1132,10 +1167,11 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
         ficha.add(scrollRec, BorderLayout.CENTER);
         ficha.add(botonAccionMapaFicha, BorderLayout.SOUTH);
 
-        // Tarjeta 2: ESTADO DE RÍOS Y REPRESAS DE PIURA
-        JPanel seccionCuencas = crearTarjetaSeccion("ESTADO DE RÍOS Y REPRESAS DE PIURA");
-        seccionCuencas.setLayout(new BorderLayout());
-        seccionCuencas.add(panelRiosYRepresas, BorderLayout.CENTER);
+        // Tarjeta 2: ESCORRENTÍA ESTIMADA EN CUENCAS (En Vivo) / ESTADO SIMULADO DE RÍOS Y REPRESAS (Simulador)
+        this.seccionCuencas = crearTarjetaSeccion(tituloSeccionCuencasActual);
+        this.seccionCuencas.setLayout(new BorderLayout(0, 2));
+        this.seccionCuencas.add(panelRiosYRepresas, BorderLayout.CENTER);
+        this.seccionCuencas.add(lblNotaCuencas, BorderLayout.SOUTH);
 
         // Tarjeta 3: ALERTAS ACTIVAS POR DISTRITO (3 columnas proporcionadas sin truncamientos)
         JPanel seccionAlertas = crearTarjetaSeccion("ALERTAS ACTIVAS POR DISTRITO");
@@ -1651,7 +1687,15 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
             tablaDistritos.getColumnModel().getColumn(1).setHeaderValue("Lluvia (" + unidadLluvia + ")");
             tablaDistritos.getTableHeader().repaint();
         }
-        panelRiosYRepresas.actualizarBalance(controlador.getBalanceCuencas());
+        String tituloCuencas = enVivo
+                ? "ESCORRENTÍA ESTIMADA EN CUENCAS (REFERENCIA)"
+                : "ESTADO SIMULADO DE RÍOS Y REPRESAS DE PIURA";
+        this.tituloSeccionCuencasActual = tituloCuencas;
+        if (seccionCuencas != null) {
+            actualizarTituloTarjetaSeccion(seccionCuencas, tituloCuencas);
+        }
+        lblNotaCuencas.setVisible(enVivo);
+        panelRiosYRepresas.actualizarBalance(controlador.getBalanceCuencas(), enVivo);
 
         if (nodoSeleccionado == null) {
             nodoSeleccionado = controlador.getArbolTerritorial().getRaiz();
@@ -1783,7 +1827,12 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
     private static JPanel crearTarjetaSeccion(String titulo) {
         JPanel p = new JPanel();
         p.setBackground(TemaVisualSIHC.FONDO_TARJETA);
-        p.setBorder(BorderFactory.createCompoundBorder(
+        actualizarTituloTarjetaSeccion(p, titulo);
+        return p;
+    }
+
+    private static void actualizarTituloTarjetaSeccion(JPanel panel, String titulo) {
+        panel.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createTitledBorder(
                         BorderFactory.createLineBorder(TemaVisualSIHC.BORDE_SUTIL, 1),
                         titulo,
@@ -1791,7 +1840,7 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
                         TemaVisualSIHC.FUENTE_PEQUENA,
                         TemaVisualSIHC.CIAN_TELEMETRIA),
                 BorderFactory.createEmptyBorder(4, 6, 6, 6)));
-        return p;
+        panel.repaint();
     }
 
     private static JLabel crearBadgeKpi(String texto, Color color) {
@@ -1883,6 +1932,7 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
 
         private static final long serialVersionUID = 1L;
         private transient BalanceHidrologicoCuenca balance;
+        private boolean modoEnVivo = true;
 
         private PanelEstadoRiosYRepresas() {
             setBackground(TemaVisualSIHC.FONDO_LIENZO_PROFUNDO);
@@ -1891,9 +1941,38 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
             setMinimumSize(new Dimension(240, 175));
         }
 
-        void actualizarBalance(BalanceHidrologicoCuenca balance) {
+        void actualizarBalance(BalanceHidrologicoCuenca balance, boolean enVivo) {
             this.balance = balance;
+            this.modoEnVivo = enVivo;
+            setToolTipText(enVivo
+                    ? "Estimación hidrológica desde lluvia en vivo (no mide compuertas físicas)."
+                    : "Niveles simulados de embalses y caudales según parámetros del Día 1.");
             repaint();
+        }
+
+        String obtenerResumenTextoVisible() {
+            if (balance == null) {
+                return "";
+            }
+            if (modoEnVivo) {
+                return "Río Piura (Sánchez Cerro): Est. modelo: "
+                        + TemaVisualSIHC.formatearDecimal(balance.getCaudalPuenteSanchezCerroM3s(), 0) + " m³/s | "
+                        + "Río Chira — Poechos: Est. modelo: "
+                        + TemaVisualSIHC.formatearDecimal(balance.getCaudalAliviaderoPoechosM3s(), 0)
+                        + " m³/s (Sin sensor PECHP) | "
+                        + "Represa San Lorenzo: Est. modelo: "
+                        + TemaVisualSIHC.formatearDecimal(balance.getCaudalTorrenteMontaniaM3s(), 0)
+                        + " m³/s (Sin sensor PECHP) | "
+                        + "Quebradas del Litoral: Est. modelo: "
+                        + TemaVisualSIHC.formatearDecimal(balance.getCaudalEscorrentiaLitoralM3s(), 0) + " m³/s";
+            }
+            return "Río Piura: "
+                    + TemaVisualSIHC.formatearDecimal(balance.getCaudalPuenteSanchezCerroM3s(), 0) + " m³/s | "
+                    + "Poechos: " + TemaVisualSIHC.formatearDecimal(balance.getNivelEmbalsePoechosPorc(), 0) + "% · "
+                    + TemaVisualSIHC.formatearDecimal(balance.getCaudalAliviaderoPoechosM3s(), 0) + " m³/s | "
+                    + "San Lorenzo: " + TemaVisualSIHC.formatearDecimal(balance.getNivelEmbalseSanLorenzoPorc(), 0)
+                    + "% · " + TemaVisualSIHC.formatearDecimal(balance.getCaudalTorrenteMontaniaM3s(), 0) + " m³/s | "
+                    + "Litoral: " + TemaVisualSIHC.formatearDecimal(balance.getCaudalEscorrentiaLitoralM3s(), 0) + " m³/s";
         }
 
         @Override
@@ -1915,45 +1994,95 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
             int filaH = Math.max(34, (h - 8) / 4);
             int y = 4;
 
-            dibujarMedidor(g2, 4, y, w - 8, filaH - 4,
-                    "Río Piura (Sánchez Cerro)",
-                    balance.getCaudalPuenteSanchezCerroM3s(),
-                    BalanceHidrologicoCuenca.UMBRAL_ROJO_RIO_PIURA,
-                    TemaVisualSIHC.formatearDecimal(balance.getCaudalPuenteSanchezCerroM3s(), 0) + " m³/s",
-                    balance.getSeveridadCuencaPiura());
+            if (modoEnVivo) {
+                dibujarMedidor(g2, 4, y, w - 8, filaH - 4,
+                        "Río Piura (Sánchez Cerro)",
+                        null,
+                        balance.getCaudalPuenteSanchezCerroM3s(),
+                        BalanceHidrologicoCuenca.UMBRAL_ROJO_RIO_PIURA,
+                        "Est. modelo: "
+                                + TemaVisualSIHC.formatearDecimal(balance.getCaudalPuenteSanchezCerroM3s(), 0)
+                                + " m³/s",
+                        balance.getSeveridadCuencaPiura());
 
-            y += filaH;
-            dibujarMedidor(g2, 4, y, w - 8, filaH - 4,
-                    "Río Chira — Poechos",
-                    balance.getNivelEmbalsePoechosPorc(),
-                    100.0,
-                    TemaVisualSIHC.formatearDecimal(balance.getNivelEmbalsePoechosPorc(), 0) + "% · "
-                            + TemaVisualSIHC.formatearDecimal(balance.getCaudalAliviaderoPoechosM3s(), 0) + " m³/s",
-                    balance.getSeveridadCuencaChira());
+                y += filaH;
+                dibujarMedidor(g2, 4, y, w - 8, filaH - 4,
+                        "Río Chira — Poechos",
+                        "Sin sensor físico PECHP (referencia por lluvia)",
+                        balance.getCaudalAliviaderoPoechosM3s(),
+                        BalanceHidrologicoCuenca.UMBRAL_ROJO_RIO_CHIRA,
+                        "Est. modelo: "
+                                + TemaVisualSIHC.formatearDecimal(balance.getCaudalAliviaderoPoechosM3s(), 0)
+                                + " m³/s",
+                        balance.getSeveridadCuencaChira());
 
-            y += filaH;
-            dibujarMedidor(g2, 4, y, w - 8, filaH - 4,
-                    "Represa San Lorenzo",
-                    balance.getNivelEmbalseSanLorenzoPorc(),
-                    100.0,
-                    TemaVisualSIHC.formatearDecimal(balance.getNivelEmbalseSanLorenzoPorc(), 0) + "% · "
-                            + TemaVisualSIHC.formatearDecimal(balance.getCaudalTorrenteMontaniaM3s(), 0) + " m³/s",
-                    balance.getSeveridadHuancabambaQuiroz());
+                y += filaH;
+                dibujarMedidor(g2, 4, y, w - 8, filaH - 4,
+                        "Represa San Lorenzo",
+                        "Sin sensor físico PECHP (referencia por lluvia)",
+                        balance.getCaudalTorrenteMontaniaM3s(),
+                        BalanceHidrologicoCuenca.UMBRAL_ROJO_HUANCABAMBA_QUIROZ,
+                        "Est. modelo: "
+                                + TemaVisualSIHC.formatearDecimal(balance.getCaudalTorrenteMontaniaM3s(), 0)
+                                + " m³/s",
+                        balance.getSeveridadHuancabambaQuiroz());
 
-            y += filaH;
-            dibujarMedidor(g2, 4, y, w - 8, filaH - 4,
-                    "Quebradas del Litoral",
-                    balance.getCaudalEscorrentiaLitoralM3s(),
-                    BalanceHidrologicoCuenca.UMBRAL_ROJO_LITORAL,
-                    TemaVisualSIHC.formatearDecimal(balance.getCaudalEscorrentiaLitoralM3s(), 0) + " m³/s",
-                    balance.getSeveridadLitoral());
+                y += filaH;
+                dibujarMedidor(g2, 4, y, w - 8, filaH - 4,
+                        "Quebradas del Litoral",
+                        null,
+                        balance.getCaudalEscorrentiaLitoralM3s(),
+                        BalanceHidrologicoCuenca.UMBRAL_ROJO_LITORAL,
+                        "Est. modelo: "
+                                + TemaVisualSIHC.formatearDecimal(balance.getCaudalEscorrentiaLitoralM3s(), 0)
+                                + " m³/s",
+                        balance.getSeveridadLitoral());
+            } else {
+                dibujarMedidor(g2, 4, y, w - 8, filaH - 4,
+                        "Río Piura (Sánchez Cerro)",
+                        null,
+                        balance.getCaudalPuenteSanchezCerroM3s(),
+                        BalanceHidrologicoCuenca.UMBRAL_ROJO_RIO_PIURA,
+                        TemaVisualSIHC.formatearDecimal(balance.getCaudalPuenteSanchezCerroM3s(), 0) + " m³/s",
+                        balance.getSeveridadCuencaPiura());
+
+                y += filaH;
+                dibujarMedidor(g2, 4, y, w - 8, filaH - 4,
+                        "Río Chira — Poechos",
+                        null,
+                        balance.getNivelEmbalsePoechosPorc(),
+                        100.0,
+                        TemaVisualSIHC.formatearDecimal(balance.getNivelEmbalsePoechosPorc(), 0) + "% · "
+                                + TemaVisualSIHC.formatearDecimal(balance.getCaudalAliviaderoPoechosM3s(), 0) + " m³/s",
+                        balance.getSeveridadCuencaChira());
+
+                y += filaH;
+                dibujarMedidor(g2, 4, y, w - 8, filaH - 4,
+                        "Represa San Lorenzo",
+                        null,
+                        balance.getNivelEmbalseSanLorenzoPorc(),
+                        100.0,
+                        TemaVisualSIHC.formatearDecimal(balance.getNivelEmbalseSanLorenzoPorc(), 0) + "% · "
+                                + TemaVisualSIHC.formatearDecimal(balance.getCaudalTorrenteMontaniaM3s(), 0) + " m³/s",
+                        balance.getSeveridadHuancabambaQuiroz());
+
+                y += filaH;
+                dibujarMedidor(g2, 4, y, w - 8, filaH - 4,
+                        "Quebradas del Litoral",
+                        null,
+                        balance.getCaudalEscorrentiaLitoralM3s(),
+                        BalanceHidrologicoCuenca.UMBRAL_ROJO_LITORAL,
+                        TemaVisualSIHC.formatearDecimal(balance.getCaudalEscorrentiaLitoralM3s(), 0) + " m³/s",
+                        balance.getSeveridadLitoral());
+            }
 
             g2.dispose();
         }
 
         private static void dibujarMedidor(
                 Graphics2D g2, int x, int y, int w, int h,
-                String titulo, double valor, double escalaMax, String lectura, NivelSeveridad sev) {
+                String titulo, String subtitulo,
+                double valor, double escalaMax, String lectura, NivelSeveridad sev) {
 
             g2.setColor(TemaVisualSIHC.FONDO_TARJETA);
             g2.fillRoundRect(x, y, w, h, 7, 7);
@@ -1964,17 +2093,23 @@ public final class VentanaPrincipalSIHC extends JFrame implements EscuchaSelecci
             String estadoTxt = estadoCorto(sev);
             g2.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 10));
             g2.setColor(TemaVisualSIHC.TEXTO_PRIMARIO);
-            g2.drawString(titulo, x + 7, y + 13);
+            g2.drawString(titulo, x + 7, y + 12);
 
             String der = lectura + " [" + estadoTxt + "]";
             int dw = g2.getFontMetrics().stringWidth(der);
             g2.setColor(col);
-            g2.drawString(der, x + w - dw - 7, y + 13);
+            g2.drawString(der, x + w - dw - 7, y + 12);
+
+            if (subtitulo != null && h >= 32) {
+                g2.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 9));
+                g2.setColor(TemaVisualSIHC.TEXTO_ATENUADO);
+                g2.drawString(subtitulo, x + 7, y + 23);
+            }
 
             int bx = x + 7;
-            int by = y + h - 10;
+            int by = y + h - 8;
             int bw = Math.max(40, w - 14);
-            int bh = 6;
+            int bh = 5;
             g2.setColor(TemaVisualSIHC.FONDO_LIENZO_PROFUNDO);
             g2.fillRoundRect(bx, by, bw, bh, 3, 3);
 

@@ -73,7 +73,7 @@ Cada observación o estado simulado (`RegistroHidroClimatico`) integra 10 dimens
 
 ---
 
-## Instalación Rápida en Windows (Sin saber programar)
+## Instalación Rápida en Windows
 
 **No necesita instalar Java ni programas adicionales.** Puede instalar **SIHC-PIURA** o usarlo directamente desde una memoria USB en **3 pasos simples**:
 

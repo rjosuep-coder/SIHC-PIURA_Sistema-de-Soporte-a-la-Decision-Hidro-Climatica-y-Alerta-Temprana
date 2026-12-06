@@ -73,14 +73,33 @@ Cada observación o estado simulado (`RegistroHidroClimatico`) integra 10 dimens
 
 ---
 
-## Compilación y Ejecución
+## Instalación Rápida en Windows (Sin saber programar)
+
+**No necesita instalar Java ni programas adicionales.** Puede instalar **SIHC-PIURA** o usarlo directamente desde una memoria USB en **3 pasos simples**:
+
+### Opción A — Instalador tradicional (Recomendado)
+1. Ingrese a la sección **[Releases](https://github.com/rjosuep-coder/SIHC-PIURA_Sistema-de-Soporte-a-la-Decision-Hidro-Climatica-y-Alerta-Temprana/releases)** de este repositorio y descargue el archivo **`SIHC-PIURA-1.0.0-Setup.exe`**.
+2. Haga **doble clic** sobre el archivo descargado y siga el asistente en español (**Siguiente → Instalar**).
+   *(Si Windows Defender SmartScreen muestra un aviso de aplicación desconocida por tratarse de un proyecto académico universitario sin firma comercial, haga clic en **"Más información"** y luego en **"Ejecutar de todas formas"**).*
+3. Al finalizar, abra **SIHC-PIURA** desde el acceso directo creado en su **Escritorio** o desde el **Menú Inicio** de Windows.
+
+### Opción B — Versión Portable (Para USB o usar sin instalar)
+1. Descargue el paquete ZIP de la versión portable **`SIHC-PIURA`** desde **[Releases](https://github.com/rjosuep-coder/SIHC-PIURA_Sistema-de-Soporte-a-la-Decision-Hidro-Climatica-y-Alerta-Temprana/releases)**.
+2. Haga clic derecho → **Extraer todo...** en la carpeta de su computadora o memoria USB.
+3. Abra la carpeta extraída y haga **doble clic en `SIHC-PIURA.exe`**.
+
+---
+
+## Para Desarrolladores (Código Fuente)
+
+<details>
+<summary>Ver instrucciones técnicas para desarrolladores y compilación desde el código fuente</summary>
 
 ### Requisitos
 - **Java Development Kit (JDK) 21 o superior** (verificado con Eclipse Adoptium JDK 25).
+- **Inno Setup 6** (opcional, requerido únicamente para generar `SIHC-PIURA-1.0.0-Setup.exe` con `generar_exe.bat`).
 
-### Ejecución rápida en Windows
-Ejecute el lanzador incluido en la raíz del proyecto:
-
+### Ejecución rápida desde el repositorio (`ejecutar.bat`)
 ```bat
 ejecutar.bat
 ```
@@ -91,25 +110,20 @@ Para comprobar los renderizados de los 3 niveles sin abrir la ventana interactiv
 ejecutar.bat --prueba-headless
 ```
 
-### Generar y Ejecutar las Distribuciones Nativas de Windows (Portable e Instalador)
-Para construir con JDK 21+/25 tanto la versión portable como el instalador tradicional de Windows (ambos incluyen *runtime* Java embebido, los 74 polígonos INEI, los 9 mapas satelitales, el ícono `icono_sihc.ico` y el CSV de muestra, sin requerir Java instalado en la PC de destino), ejecute:
+### Generar distribuciones nativas (`generar_exe.bat`)
+Compila el proyecto, empaqueta `target\SIHC-PIURA.jar` y genera en `dist\` tanto la versión portable (`dist\SIHC-PIURA\SIHC-PIURA.exe` mediante `jpackage`) como el instalador tradicional (`dist\SIHC-PIURA-1.0.0-Setup.exe` mediante Inno Setup usando [`instalador_sihc_piura.iss`](instalador_sihc_piura.iss)):
 
 ```bat
 generar_exe.bat
 ```
 
-Esto genera dos salidas en `dist\`:
-1. **Versión Portable (`dist\SIHC-PIURA\SIHC-PIURA.exe`):** Carpeta autocontenida lista para copiar a cualquier PC o memoria USB.
-   ```bat
-   dist\SIHC-PIURA\SIHC-PIURA.exe
-   ```
-   Verificación rápida de recursos internos desde cualquier directorio:
-   ```bat
-   dist\SIHC-PIURA\SIHC-PIURA.exe --verificar-ui
-   ```
-2. **Instalador Tradicional de Windows (`dist\SIHC-PIURA-1.0.0-Setup.exe`):** Generado automáticamente mediante **Inno Setup 6** usando [`instalador_sihc_piura.iss`](instalador_sihc_piura.iss), con asistente en español, acceso directo en el Escritorio, entrada en el Menú Inicio y desinstalador integrado.
+Verificación rápida de recursos embebidos en el ejecutable portable desde cualquier directorio:
 
-### Compilación manual con `javac` (o Maven)
+```bat
+dist\SIHC-PIURA\SIHC-PIURA.exe --verificar-ui
+```
+
+### Compilación manual con `javac` o Maven
 ```powershell
 New-Item -ItemType Directory -Force target\classes | Out-Null
 $fuentes = Get-ChildItem -Recurse -Path src\main\java -Filter *.java | ForEach-Object { $_.FullName }
@@ -133,3 +147,5 @@ Tras compilar en `target\classes`, pueden ejecutarse secuencialmente:
 - `pe.unp.sihcpiura.PruebaFase5ACartografiaYCalibracion`
 - `pe.unp.sihcpiura.PruebaFase6AMotorDiarioYMapas43`
 - `pe.unp.sihcpiura.PruebaFase6BInterfazLimpia`
+
+</details>

@@ -91,24 +91,23 @@ Para comprobar los renderizados de los 3 niveles sin abrir la ventana interactiv
 ejecutar.bat --prueba-headless
 ```
 
-### Generar y Ejecutar la Versión Portable Nativa (`SIHC-PIURA.exe`)
-Para generar una distribución portable de Windows (incluye su propio *runtime* Java embebido, los 74 polígonos INEI, los 9 mapas satelitales, el ícono `icono_sihc.ico` y el CSV de muestra, sin requerir Java instalado en la PC de destino), ejecute con JDK 21+/25:
+### Generar y Ejecutar las Distribuciones Nativas de Windows (Portable e Instalador)
+Para construir con JDK 21+/25 tanto la versión portable como el instalador tradicional de Windows (ambos incluyen *runtime* Java embebido, los 74 polígonos INEI, los 9 mapas satelitales, el ícono `icono_sihc.ico` y el CSV de muestra, sin requerir Java instalado en la PC de destino), ejecute:
 
 ```bat
 generar_exe.bat
 ```
 
-Esto genera la carpeta portable **`dist\SIHC-PIURA\`**, lista para copiar a cualquier PC o memoria USB. Para abrir la aplicación directamente:
-
-```bat
-dist\SIHC-PIURA\SIHC-PIURA.exe
-```
-
-También puede verificar la carga de recursos internos desde cualquier directorio ejecutando:
-
-```bat
-dist\SIHC-PIURA\SIHC-PIURA.exe --verificar-ui
-```
+Esto genera dos salidas en `dist\`:
+1. **Versión Portable (`dist\SIHC-PIURA\SIHC-PIURA.exe`):** Carpeta autocontenida lista para copiar a cualquier PC o memoria USB.
+   ```bat
+   dist\SIHC-PIURA\SIHC-PIURA.exe
+   ```
+   Verificación rápida de recursos internos desde cualquier directorio:
+   ```bat
+   dist\SIHC-PIURA\SIHC-PIURA.exe --verificar-ui
+   ```
+2. **Instalador Tradicional de Windows (`dist\SIHC-PIURA-1.0.0-Setup.exe`):** Generado automáticamente mediante **Inno Setup 6** usando [`instalador_sihc_piura.iss`](instalador_sihc_piura.iss), con asistente en español, acceso directo en el Escritorio, entrada en el Menú Inicio y desinstalador integrado.
 
 ### Compilación manual con `javac` (o Maven)
 ```powershell

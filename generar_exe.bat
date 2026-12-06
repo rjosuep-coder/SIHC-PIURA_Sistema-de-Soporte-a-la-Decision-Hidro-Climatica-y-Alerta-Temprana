@@ -40,7 +40,7 @@ if not defined JAVAC_EXE (
     exit /b 1
 )
 
-echo [1/4] Limpiando y compilando codigo fuente con -Xlint:all -Werror...
+echo [1/5] Limpiando y compilando codigo fuente con -Xlint:all -Werror...
 if exist "target\classes" rmdir /s /q "target\classes"
 if exist "target\jpackage-input" rmdir /s /q "target\jpackage-input"
 if exist "target\SIHC-PIURA.jar" del /q "target\SIHC-PIURA.jar"
@@ -65,7 +65,7 @@ if exist "src\main\resources" (
     xcopy /E /I /Y /Q "src\main\resources\*" "target\classes\" >nul
 )
 
-echo [2/4] Empaquetando target\SIHC-PIURA.jar...
+echo [2/5] Empaquetando target\SIHC-PIURA.jar...
 "%JAR_EXE%" --create --file "target\SIHC-PIURA.jar" --main-class pe.unp.sihcpiura.AplicacionSIHCPiura -C target\classes .
 if errorlevel 1 (
     echo [ERROR] No se pudo generar target\SIHC-PIURA.jar.
@@ -73,7 +73,7 @@ if errorlevel 1 (
 )
 copy /y "target\SIHC-PIURA.jar" "target\jpackage-input\SIHC-PIURA.jar" >nul
 
-echo [3/4] Generando ejecutable portable Windows mediante jpackage...
+echo [3/5] Generando ejecutable portable Windows mediante jpackage...
 if exist "dist\SIHC-PIURA" rmdir /s /q "dist\SIHC-PIURA"
 if not exist "dist" mkdir "dist"
 
@@ -96,11 +96,37 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [4/4] Copiando CSV de muestra en dist\SIHC-PIURA\datos...
+echo [4/5] Copiando CSV de muestra en dist\SIHC-PIURA\datos...
 if exist "datos\muestra_estacion_importacion.csv" (
     if not exist "dist\SIHC-PIURA\datos" mkdir "dist\SIHC-PIURA\datos"
     copy /y "datos\muestra_estacion_importacion.csv" "dist\SIHC-PIURA\datos\muestra_estacion_importacion.csv" >nul
 )
+
+echo [5/5] Generando instalador Windows mediante Inno Setup (si esta disponible)...
+set "ISCC_EXE="
+if exist "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" set "ISCC_EXE=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
+if not defined ISCC_EXE if exist "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" set "ISCC_EXE=C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+if not defined ISCC_EXE if exist "C:\Program Files\Inno Setup 6\ISCC.exe" set "ISCC_EXE=C:\Program Files\Inno Setup 6\ISCC.exe"
+if not defined ISCC_EXE (
+    where iscc.exe >nul 2>nul
+    if not errorlevel 1 set "ISCC_EXE=iscc.exe"
+)
+
+if not defined ISCC_EXE goto omitir_instalador
+if not exist "instalador_sihc_piura.iss" goto omitir_instalador
+"%ISCC_EXE%" "instalador_sihc_piura.iss"
+if errorlevel 1 (
+    echo [ERROR] Inno Setup fallo al generar dist\SIHC-PIURA-1.0.0-Setup.exe.
+    exit /b 1
+)
+echo [OK] Instalador Windows generado exitosamente en:
+echo      dist\SIHC-PIURA-1.0.0-Setup.exe
+goto fin_distribucion
+
+:omitir_instalador
+echo [AVISO] Inno Setup ^(ISCC.exe^) no encontrado; se omitio el instalador Setup.exe.
+
+:fin_distribucion
 
 echo.
 echo [OK] Distribucion portable generada exitosamente en:
